@@ -1,5 +1,10 @@
 declare const global: Global, imports: any, log: any, _: (arg: string) => string;
 
+declare class TextDecoder {
+    constructor(label?: string);
+    decode(input?: Uint8Array): string;
+}
+
 interface Global {
     get_current_time(): number;
     get_pointer(): [number, number];

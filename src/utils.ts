@@ -12,7 +12,7 @@ export function read_to_string(path: string): result.Result<string, error.Error>
     try {
         const [ok, contents] = file.load_contents(null);
         if (ok) {
-            return Ok(imports.byteArray.toString(contents));
+            return Ok(new TextDecoder().decode(contents));
         } else {
             return Err(new Error(`failed to load contents of ${path}`));
         }

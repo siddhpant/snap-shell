@@ -213,15 +213,13 @@ function number_entry(
     });
 
     entry.set_style('width: 5em');
-    entry.connect('button-release-event', () => {
-        return true;
-    });
 
     const text = entry.clutter_text;
     text.set_max_length(2);
 
-    entry.connect('key-release-event', (_: any, event: any) => {
-        const symbol = event.get_key_symbol();
+    const keys = new Clutter.KeyController();
+    keys.connect('key-release', () => {
+        const [, symbol] = keys.get_key();
 
         const number: number | null =
             symbol == 65293 // enter key
@@ -235,7 +233,10 @@ function number_entry(
         if (number !== null) {
             text.set_text(String(number));
         }
+
+        return Clutter.EVENT_PROPAGATE;
     });
+    entry.add_action(keys);
 
     const create_icon = (icon_name: string) => {
         return new St.Icon({ icon_name, icon_size: 16 });

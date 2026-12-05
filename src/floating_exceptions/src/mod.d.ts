@@ -1,5 +1,10 @@
 declare const log: (arg: string) => void, imports: any, _: (arg: string) => string;
 
+declare class TextDecoder {
+    constructor(label?: string);
+    decode(input?: Uint8Array): string;
+}
+
 declare module 'gi://*' {
     let data: any;
     export default data;

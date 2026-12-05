@@ -196,7 +196,6 @@ export class ShellWindow {
         if (!icon) {
             icon = new St.Icon({
                 icon_name: 'applications-other',
-                icon_type: St.IconType.FULLCOLOR,
                 icon_size: size,
             });
         }
