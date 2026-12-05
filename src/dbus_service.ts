@@ -10,9 +10,6 @@ const IFACE: string = `<node>
     <method name="WindowFocus">
         <arg type="(uu)" direction="in" name="window"/>
     </method>
-    <method name="WindowHighlight">
-        <arg type="(uu)" direction="in" name="window"/>
-    </method>
     <method name="WindowList">
         <arg type="a((uu)sss)" direction="out" name="args"/>
     </method>
@@ -24,7 +21,8 @@ const IFACE: string = `<node>
 
 export class Service {
     dbus: any;
-    id: any;
+    id: number | null = null;
+    exported: boolean = false;
 
     FocusLeft: () => void = () => {};
     FocusRight: () => void = () => {};
@@ -37,26 +35,37 @@ export class Service {
 
     constructor() {
         this.dbus = Gio.DBusExportedObject.wrapJSObject(IFACE, this);
+    }
+
+    /** Exports the service and claims its bus name. */
+    start() {
+        if (this.id !== null) return;
 
         const onBusAcquired = (conn: any) => {
             this.dbus.export(conn, '/com/System76/PopShell');
+            this.exported = true;
         };
-
-        function onNameAcquired() {}
-
-        function onNameLost() {}
 
         this.id = Gio.bus_own_name(
             Gio.BusType.SESSION,
             'com.System76.PopShell',
             Gio.BusNameOwnerFlags.NONE,
             onBusAcquired,
-            onNameAcquired,
-            onNameLost,
+            () => {},
+            () => {},
         );
     }
 
-    destroy() {
-        Gio.bus_unown_name(this.id);
+    /** Releases the bus name and unexports the service. */
+    stop() {
+        if (this.id !== null) {
+            Gio.bus_unown_name(this.id);
+            this.id = null;
+        }
+
+        if (this.exported) {
+            this.dbus.unexport();
+            this.exported = false;
+        }
     }
 }

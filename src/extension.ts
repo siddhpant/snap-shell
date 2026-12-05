@@ -2607,6 +2607,7 @@ export default class PopShellExtension extends Extension {
 
         ext.injections_add();
         ext.signals_attach();
+        ext.dbus.start();
 
         disable_window_attention_handler();
 
@@ -2636,6 +2637,7 @@ export default class PopShellExtension extends Extension {
             delete globalThis.popShellExtension;
             ext.injections_remove();
             ext.signals_remove();
+            ext.dbus.stop();
             ext.exit_modes();
             ext.stop_launcher_services();
             ext.hide_all_borders();
