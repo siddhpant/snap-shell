@@ -1,9 +1,9 @@
 {
-    "name": "Pop Shell",
-    "description": "Pop Shell",
-    "version": 2,
-    "uuid": "pop-shell@system76.com",
-    "settings-schema": "org.gnome.shell.extensions.pop-shell",
+    "name": "Snap Shell",
+    "description": "Keyboard-driven tiling window management for GNOME Shell.\n\nDerived from Pop Shell, Copyright 2020 System76. Not affiliated with or endorsed by System76.",
+    "url": "https://github.com/siddhpant/snap-shell",
+    "uuid": "snap-shell@siddh.me",
+    "settings-schema": "org.gnome.shell.extensions.snap-shell",
     "shell-version": [
         "51",
         "50"

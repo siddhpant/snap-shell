@@ -10,10 +10,10 @@ import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
-const ACTIVE_TAB = 'pop-shell-tab pop-shell-tab-active';
-const CLASSIC_ACTIVE_TAB = 'pop-shell-tab pop-shell-tab-active pop-shell-classic';
-const INACTIVE_TAB = 'pop-shell-tab pop-shell-tab-inactive';
-const URGENT_TAB = 'pop-shell-tab pop-shell-tab-urgent';
+const ACTIVE_TAB = 'snap-shell-tab snap-shell-tab-active';
+const CLASSIC_ACTIVE_TAB = 'snap-shell-tab snap-shell-tab-active snap-shell-classic';
+const INACTIVE_TAB = 'snap-shell-tab snap-shell-tab-inactive';
+const URGENT_TAB = 'snap-shell-tab snap-shell-tab-urgent';
 
 export var TAB_HEIGHT: number = 24;
 
@@ -31,7 +31,7 @@ interface StackWidgets {
 
 function stack_widgets_new(): StackWidgets {
     let tabs = new St.BoxLayout({
-        style_class: 'pop-shell-stack',
+        style_class: 'snap-shell-stack',
         x_expand: true,
     });
 

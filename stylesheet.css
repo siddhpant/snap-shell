@@ -1,48 +1,48 @@
-.pop-shell-active-hint {
+.snap-shell-active-hint {
     border-style: solid;
     border-color: -st-accent-color;
 }
 
-.pop-shell-active-hint.pop-shell-classic {
+.snap-shell-active-hint.snap-shell-classic {
     border-color: #FBB86C;
 }
 
-.pop-shell-overlay {
+.snap-shell-overlay {
     background-color: st-transparentize(-st-accent-color, 0.7);
 }
 
-.pop-shell-overlay.pop-shell-classic {
+.snap-shell-overlay.snap-shell-classic {
     background-color: rgba(251, 184, 108, 0.3);
 }
 
-.pop-shell-border-normal {
+.snap-shell-border-normal {
     border-width: 3px;
 }
 
-.pop-shell-border-maximize {
+.snap-shell-border-maximize {
     border-width: 3px;
 }
 
-.pop-shell-tab {
+.snap-shell-tab {
     border: 1px solid #333;
     color: #000;
     padding: 0 1em;
 }
 
-.pop-shell-tab-active {
+.snap-shell-tab-active {
     background: -st-accent-color;
     color: -st-accent-fg-color;
 }
 
-.pop-shell-tab-active.pop-shell-classic {
+.snap-shell-tab-active.snap-shell-classic {
     background: #FBB86C;
     color: #000;
 }
 
-.pop-shell-tab-inactive {
+.snap-shell-tab-inactive {
     background: #9B8E8A;
 }
 
-.pop-shell-tab-urgent {
+.snap-shell-tab-urgent {
     background: #D00;
 }

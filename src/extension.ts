@@ -86,7 +86,7 @@ export class Ext extends Ecs.System<ExtEvent> {
     // Widgets
 
     /** An overlay which shows a preview of where a window will be moved */
-    overlay: St.Widget = new St.BoxLayout({ style_class: 'pop-shell-overlay', visible: false });
+    overlay: St.Widget = new St.BoxLayout({ style_class: 'snap-shell-overlay', visible: false });
 
     /** DBus */
     dbus: dbus_service.Service = new dbus_service.Service();
@@ -497,9 +497,9 @@ export class Ext extends Ecs.System<ExtEvent> {
 
     update_overlay_style() {
         if (this.settings.classic_accent_color()) {
-            this.overlay.add_style_class_name('pop-shell-classic');
+            this.overlay.add_style_class_name('snap-shell-classic');
         } else {
-            this.overlay.remove_style_class_name('pop-shell-classic');
+            this.overlay.remove_style_class_name('snap-shell-classic');
         }
     }
 
@@ -2517,12 +2517,12 @@ let ext: Ext | null = null;
 let indicator: Indicator | null = null;
 
 declare global {
-    var popShellExtension: any;
+    var snapShellExtension: any;
 }
 
-export default class PopShellExtension extends Extension {
+export default class SnapShellExtension extends Extension {
     enable() {
-        globalThis.popShellExtension = this;
+        globalThis.snapShellExtension = this;
         log.info('enable');
 
         if (!ext) {
@@ -2554,7 +2554,7 @@ export default class PopShellExtension extends Extension {
 
         if (!indicator) {
             indicator = new PanelSettings.Indicator(ext);
-            panel.addToStatusArea('pop-shell', indicator.button);
+            panel.addToStatusArea('snap-shell', indicator.button);
         }
 
         ext.keybindings.enable(ext.keybindings.global).enable(ext.keybindings.window_focus);
@@ -2573,7 +2573,7 @@ export default class PopShellExtension extends Extension {
                 return;
             }
 
-            delete globalThis.popShellExtension;
+            delete globalThis.snapShellExtension;
             ext.injections_remove();
             ext.signals_remove();
             ext.dbus.stop();
@@ -2636,7 +2636,7 @@ let default_getcaption_windowpreview: any;
 
 /**
  * Decorates the default gnome-shell workspace/overview handling
- * of skip_task_bar. And have those window types included in pop-shell.
+ * of skip_task_bar. And have those window types included in snap-shell.
  * Should only be called on extension#enable()
  *
  * NOTE to future maintainer:
@@ -2710,7 +2710,7 @@ function _show_skip_taskbar_windows(ext: Ext) {
 }
 
 /**
- * This is the cleanup/restore of the decorator for skip_taskbar when pop-shell
+ * This is the cleanup/restore of the decorator for skip_taskbar when snap-shell
  * is disabled.
  * Should only be called on extension#disable()
  *
@@ -2745,8 +2745,6 @@ function _hide_skip_taskbar_windows() {
  * Synchronized with ShellTracker type checks and watch out for attached dialogs
  *
  * Thanks to Bananaman and upstream gnome-shell devs for the information
- *
- * https://github.com/pop-os/shell/issues/1251
  */
 function is_valid_minimize_to_tray(meta_win: Meta.Window, ext: Ext) {
     let cfg = ext.conf;

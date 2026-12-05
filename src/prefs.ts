@@ -22,9 +22,9 @@ interface AppWidgets {
     classic_accent_color: any;
 }
 
-export default class PopShellPreferences extends ExtensionPreferences {
+export default class SnapShellPreferences extends ExtensionPreferences {
     getPreferencesWidget() {
-        globalThis.popShellExtension = this;
+        globalThis.snapShellExtension = this;
         return settings_dialog_new();
     }
 }

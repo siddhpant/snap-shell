@@ -31,7 +31,7 @@ function settings_new_schema(schema: string): Settings {
 
     if (!schemaObj) {
         throw new Error(
-            'Schema ' + schema + ' could not be found for extension pop-shell' + '. Please check your installation.',
+            'Schema ' + schema + ' could not be found for extension snap-shell' + '. Please check your installation.',
         );
     }
 
@@ -57,7 +57,7 @@ const MOUSE_CURSOR_FOCUS_LOCATION = 'mouse-cursor-focus-location';
 const MAX_WINDOW_WIDTH = 'max-window-width';
 
 export class ExtensionSettings {
-    ext: Settings = settings_new_schema('org.gnome.shell.extensions.pop-shell');
+    ext: Settings = settings_new_schema('org.gnome.shell.extensions.snap-shell');
     mutter: Settings | null = settings_new_id('org.gnome.mutter');
 
     // Getters

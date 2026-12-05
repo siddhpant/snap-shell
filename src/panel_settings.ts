@@ -12,7 +12,6 @@ import {
 } from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { Button } from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import GLib from 'gi://GLib';
-import { get_current_path } from './paths.js';
 
 export class Indicator {
     button: any;
@@ -25,12 +24,11 @@ export class Indicator {
     entry_gaps: any;
 
     constructor(ext: Ext) {
-        this.button = new Button(0.0, _('Pop Shell Settings'));
+        this.button = new Button(0.0, _('Snap Shell Settings'));
 
-        const path = get_current_path();
         ext.button = this.button;
-        ext.button_gio_icon_auto_on = Gio.icon_new_for_string(`${path}/icons/pop-shell-auto-on-symbolic.svg`);
-        ext.button_gio_icon_auto_off = Gio.icon_new_for_string(`${path}/icons/pop-shell-auto-off-symbolic.svg`);
+        ext.button_gio_icon_auto_on = new Gio.ThemedIcon({ name: 'view-grid-symbolic' });
+        ext.button_gio_icon_auto_off = new Gio.ThemedIcon({ name: 'focus-windows-symbolic' });
 
         let button_icon_auto_on = new St.Icon({
             gicon: ext.button_gio_icon_auto_on,

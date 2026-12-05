@@ -46,5 +46,5 @@ export function round_increment(value: number, increment: number): number {
 }
 
 export function separator(): any {
-    return new St.BoxLayout({ styleClass: 'pop-shell-separator', x_expand: true });
+    return new St.BoxLayout({ styleClass: 'snap-shell-separator', x_expand: true });
 }

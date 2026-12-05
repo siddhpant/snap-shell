@@ -18,7 +18,7 @@ wait
 
 # Copy the compiled JavaScript into the build directory
 
-cp -r metadata.json icons schemas *.css _build &
+cp -r metadata.json schemas *.css _build &
 
 for src in $(find target -name '*.js'); do
     cp "${src}" "$(echo "${src}" | sed s#target#_build#g)"

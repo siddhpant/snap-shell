@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 
 const IFACE: string = `<node>
-  <interface name="com.System76.PopShell">
+  <interface name="me.siddh.SnapShell">
     <method name="FocusLeft"/>
     <method name="FocusRight"/>
     <method name="FocusUp"/>
@@ -28,13 +28,13 @@ export class Service {
         if (this.id !== null) return;
 
         const onBusAcquired = (conn: any) => {
-            this.dbus.export(conn, '/com/System76/PopShell');
+            this.dbus.export(conn, '/me/siddh/SnapShell');
             this.exported = true;
         };
 
         this.id = Gio.bus_own_name(
             Gio.BusType.SESSION,
-            'com.System76.PopShell',
+            'me.siddh.SnapShell',
             Gio.BusNameOwnerFlags.NONE,
             onBusAcquired,
             () => {},
