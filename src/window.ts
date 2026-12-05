@@ -431,7 +431,7 @@ export class ShellWindow {
             const count = restacks;
             restacks += 1;
 
-            if (!this.actor_exists && count === 0) return true;
+            if (!this.actor_exists() && count === 0) return true;
 
             if (count === 3) {
                 if (SCHEDULED_RESTACK !== null) GLib.source_remove(SCHEDULED_RESTACK);
