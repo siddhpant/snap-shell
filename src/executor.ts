@@ -58,15 +58,22 @@ export class OnceExecutor<X, T extends Iterable<X>> {
                         return false;
                     });
 
+                this.#signal = null;
                 return false;
             }
 
-            return apply(next);
+            if (apply(next)) return true;
+
+            this.#signal = null;
+            return false;
         });
     }
 
     stop() {
-        if (this.#signal !== null) GLib.source_remove(this.#signal);
+        if (this.#signal !== null) {
+            GLib.source_remove(this.#signal);
+            this.#signal = null;
+        }
     }
 }
 
@@ -93,11 +100,17 @@ export class ChannelExecutor<X> {
         this.#signal = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
             const e = this.#channel.shift();
 
-            return typeof e === 'undefined' ? true : apply(e);
+            if (typeof e === 'undefined' || apply(e)) return true;
+
+            this.#signal = null;
+            return false;
         });
     }
 
     stop() {
-        if (this.#signal !== null) GLib.source_remove(this.#signal);
+        if (this.#signal !== null) {
+            GLib.source_remove(this.#signal);
+            this.#signal = null;
+        }
     }
 }
