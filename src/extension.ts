@@ -224,23 +224,8 @@ export class Ext extends Ecs.System<ExtEvent> {
         super(new Executor.GLibExecutor());
 
         this.load_settings();
-        this.reload_theme();
-
-        this.register_fn(() => load_theme(this.current_style));
 
         this.conf.reload();
-
-        if (this.settings.int) {
-            this.settings.int.connect('changed::gtk-theme', () => {
-                this.register(Events.global(GlobalEvent.GtkThemeChanged));
-            });
-        }
-
-        if (this.settings.shell) {
-            this.settings.shell.connect('changed::name', () => {
-                this.register(Events.global(GlobalEvent.GtkShellChanged));
-            });
-        }
 
         this.dbus.FocusUp = () => this.focus_up();
         this.dbus.FocusDown = () => this.focus_down();
@@ -1801,6 +1786,21 @@ export class Ext extends Ecs.System<ExtEvent> {
 
     /** Begin listening for signals from windows, and add any pre-existing windows. */
     signals_attach() {
+        this.reload_theme();
+        this.register_fn(() => load_theme(this.current_style));
+
+        if (this.settings.int) {
+            this.connect(this.settings.int, 'changed::gtk-theme', () => {
+                this.register(Events.global(GlobalEvent.GtkThemeChanged));
+            });
+        }
+
+        if (this.settings.shell) {
+            this.connect(this.settings.shell, 'changed::name', () => {
+                this.register(Events.global(GlobalEvent.GtkShellChanged));
+            });
+        }
+
         this.tiler.queue.start(100, (movement) => {
             movement();
             return true;
@@ -2642,6 +2642,7 @@ export default class PopShellExtension extends Extension {
             ext.stop_launcher_services();
             ext.hide_all_borders();
             ext.window_search.remove_injections();
+            unload_theme();
 
             layoutManager.removeChrome(ext.overlay);
 
@@ -2684,6 +2685,19 @@ function disable_window_attention_handler() {
 
 function stylesheet_path(name: string) {
     return get_current_path() + '/' + name + '.css';
+}
+
+// Removes the extension's stylesheets from the loaded theme.
+function unload_theme() {
+    const theme_context = St.ThemeContext.get_for_stage(global.stage);
+    const theme = theme_context.get_theme();
+    if (!theme) return;
+
+    for (const s of STYLESHEETS) {
+        theme.unload_stylesheet(s);
+    }
+
+    theme_context.set_theme(theme);
 }
 
 // Supplements the loaded theme with the extension's theme.
