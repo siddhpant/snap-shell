@@ -12,7 +12,6 @@ import {
 } from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import { Button } from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import GLib from 'gi://GLib';
-import { spawn } from 'resource:///org/gnome/shell/misc/util.js';
 import { get_current_path } from './paths.js';
 
 export class Indicator {
@@ -78,8 +77,7 @@ export class Indicator {
         bm.addMenuItem(floating_window_exceptions(ext, bm));
 
         bm.addMenuItem(menu_separator(''));
-        bm.addMenuItem(shortcuts(bm));
-        bm.addMenuItem(settings_button(bm));
+        bm.addMenuItem(shortcuts());
         bm.addMenuItem(menu_separator(''));
 
         bm.addMenuItem(this.toggle_active);
@@ -98,24 +96,6 @@ export class Indicator {
 
 function menu_separator(text: any): any {
     return new PopupSeparatorMenuItem(text);
-}
-
-function settings_button(menu: any): any {
-    let item = new PopupMenuItem(_('View All'));
-    item.connect('activate', () => {
-        let path: string | null = GLib.find_program_in_path('pop-shell-shortcuts');
-        if (path) {
-            spawn([path]);
-        } else {
-            spawn(['xdg-open', 'https://support.system76.com/articles/pop-keyboard-shortcuts/']);
-        }
-
-        menu.close();
-    });
-
-    item.label.get_clutter_text().set_margin_left(12);
-
-    return item;
 }
 
 function floating_window_exceptions(ext: Ext, menu: any): any {
@@ -143,22 +123,12 @@ function floating_window_exceptions(ext: Ext, menu: any): any {
     return base;
 }
 
-function shortcuts(menu: any): any {
+function shortcuts(): any {
     let layout_manager = new Clutter.GridLayout({ orientation: Clutter.Orientation.HORIZONTAL });
     let widget = new St.Widget({ layout_manager, x_expand: true });
 
-    let item = new PopupBaseMenuItem();
+    let item = new PopupBaseMenuItem({ reactive: false });
     item.add_child(widget);
-    item.connect('activate', () => {
-        let path: string | null = GLib.find_program_in_path('pop-shell-shortcuts');
-        if (path) {
-            spawn([path]);
-        } else {
-            spawn(['xdg-open', 'https://support.system76.com/articles/pop-keyboard-shortcuts/']);
-        }
-
-        menu.close();
-    });
 
     function create_label(text: string): any {
         return new St.Label({ text });
@@ -175,7 +145,6 @@ function shortcuts(menu: any): any {
     layout_manager.attach(create_label(_('Shortcuts')), 0, 0, 2, 1);
 
     [
-        [_('Launcher'), _('Super + /')],
         [_('Navigate Windows'), _('Super + Arrow Keys')],
         [_('Toggle Tiling'), _('Super + Y')],
     ].forEach((section, idx) => {

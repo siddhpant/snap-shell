@@ -22,18 +22,6 @@ export function cursor_rect(): Rectangle {
     return new rectangle.Rectangle([x, y, 1, 1]);
 }
 
-/// Missing from the Clutter API is an Actor children iterator
-export function* get_children(actor: Clutter.Actor): IterableIterator<Clutter.Actor> {
-    let nth = 0;
-    let children = actor.get_n_children();
-
-    while (nth < children) {
-        const child = actor.get_child_at_index(nth);
-        if (child) yield child;
-        nth += 1;
-    }
-}
-
 export function is_keyboard_op(op: number): boolean {
     const window_flag_keyboard = Meta.GrabOp.KEYBOARD_MOVING & ~Meta.GrabOp.WINDOW_BASE;
     return (op & window_flag_keyboard) != 0;

@@ -12,7 +12,7 @@ Tiling window management in GNOME is virtually nonexistent, which makes the desk
 
 Therefore, we see an opportunity here to advance the usability of the GNOME desktop to better accommodate the needs of our community with Pop Shell. Advanced tiling window management is a must for the desktop, so we've merged i3-like tiling window management with the GNOME desktop for the best of both worlds.
 
-[![](./screenshot.webp)](https://raw.githubusercontent.com/pop-os/shell/master/screenshot.webp)
+![](./screenshot.webp)
 
 ---
 
@@ -132,10 +132,6 @@ When not in window management mode, pressing `Super` + `<Direction>` will shift 
 
 Switching focus to the left will calculate from the center of the east side of the focused window to the center of the west side of all other windows. The window with the least distance is the window we pick.
 
-### Launcher
-
-Pop Shell provides an integrated launcher which interfaces directly with our [pop-launcher](https://github.com/pop-os/launcher) service. JSON IPC is used to communicate between the shell and the launcher in an asynchronous fashion. This functionality was separated from the shell due to performance and maintainability issues. The new launcher is written in Rust and fully async. The launcher has extensive features that would be useful for implementing desktop launchers beyond a shell extension.
-
 ### Inner and Outer Gaps
 
 Gaps improve the aesthetics of tiled windows and make it easier to grab the edge of a specific window. We've decided to add support for inner and outer gaps, and made these settings configurable in the extension's popup menu.
@@ -195,8 +191,6 @@ Please install the following as dependencies when developing:
 - `npm install typescript@latest`
 
 While working on the shell, you can recompile, reconfigure, reinstall, and restart GNOME Shell with logging with `make debug`. Note that GNOME Shell cannot be restarted in place on Wayland, so the restart is skipped when run from inside the session; log out and back in to load the changes.
-
-[Discussions welcome on Pop Chat](https://chat.pop-os.org/pop-os/channels/development)
 
 ## License
 
