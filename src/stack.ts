@@ -4,7 +4,6 @@ import type { ShellWindow } from './window.js';
 
 import * as Ecs from './ecs.js';
 import * as a from './arena.js';
-import * as utils from './utils.js';
 
 const Arena = a.Arena;
 import Clutter from 'gi://Clutter';
@@ -12,9 +11,9 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 const ACTIVE_TAB = 'pop-shell-tab pop-shell-tab-active';
+const CLASSIC_ACTIVE_TAB = 'pop-shell-tab pop-shell-tab-active pop-shell-classic';
 const INACTIVE_TAB = 'pop-shell-tab pop-shell-tab-inactive';
 const URGENT_TAB = 'pop-shell-tab pop-shell-tab-urgent';
-const INACTIVE_TAB_STYLE = '#9B8E8A';
 
 export var TAB_HEIGHT: number = 24;
 
@@ -183,7 +182,6 @@ export class Stack {
 
         let tab: Tab = { active, entity, signals: [], button: id, button_signal: null };
         let comp = this.tabs.length;
-        this.bind_hint_events(tab);
         this.tabs.push(tab);
         this.watch_signals(comp, id, window);
         this.widgets.tabs.add_child(button);
@@ -227,7 +225,7 @@ export class Stack {
                 if (Ecs.entity_eq(entity, component.entity)) {
                     this.active_id = id;
                     component.active = true;
-                    name = ACTIVE_TAB;
+                    name = this.active_tab_class();
                     if (actor) actor.show();
                 } else {
                     component.active = false;
@@ -238,17 +236,7 @@ export class Stack {
                 let button = this.buttons.get(component.button);
                 if (button) {
                     button.set_style_class_name(name);
-                    let tab_color = '';
-                    if (component.active) {
-                        let settings = this.ext.settings;
-                        let color_value = settings.hint_color_rgba();
-                        tab_color = `${color_value}; color: ${utils.is_dark(color_value) ? 'white' : 'black'}`;
-                    } else {
-                        tab_color = `${INACTIVE_TAB_STYLE}`;
-                    }
-
-                    const tab_border_radius = this.get_tab_border_radius(idx);
-                    button.set_style(`background: ${tab_color}; border-radius: ${tab_border_radius};`);
+                    button.set_style(`border-radius: ${this.get_tab_border_radius(idx)};`);
                 }
             });
 
@@ -256,6 +244,25 @@ export class Stack {
         }
 
         this.reset_visibility(permitted);
+    }
+
+    /** Updates tab style classes and border radii */
+    update_styles(update_inactive: boolean = false) {
+        for (const [idx, component] of this.tabs.entries()) {
+            const button = this.buttons.get(component.button);
+            if (!button) continue;
+
+            if (component.active) {
+                button.set_style_class_name(this.active_tab_class());
+            } else if (update_inactive) {
+                button.set_style_class_name(INACTIVE_TAB);
+            }
+            button.set_style(`border-radius: ${this.get_tab_border_radius(idx)};`);
+        }
+    }
+
+    private active_tab_class(): string {
+        return this.ext.settings.classic_accent_color() ? CLASSIC_ACTIVE_TAB : ACTIVE_TAB;
     }
 
     // returns the tab button border radius based on it's order.
@@ -318,38 +325,6 @@ export class Stack {
 
     private active_meta(): Meta.Window | undefined {
         return this.ext.windows.get(this.active)?.meta;
-    }
-
-    private bind_hint_events(tab: Tab) {
-        let settings = this.ext.settings;
-        let button = this.buttons.get(tab.button);
-        if (button) {
-            let change_id = settings.ext.connect('changed', (_, key) => {
-                if (key === 'hint-color-rgba') {
-                    this.change_tab_color(tab);
-                }
-                return false;
-            });
-            button.connect('destroy', () => {
-                settings.ext.disconnect(change_id);
-            });
-        }
-        this.change_tab_color(tab);
-    }
-
-    private change_tab_color(tab: Tab) {
-        let settings = this.ext.settings;
-        let button = this.buttons.get(tab.button);
-        if (button) {
-            let tab_color = '';
-            if (Ecs.entity_eq(tab.entity, this.active)) {
-                let color_value = settings.hint_color_rgba();
-                tab_color = `background: ${color_value}; color: ${utils.is_dark(color_value) ? 'white' : 'black'}`;
-            } else {
-                tab_color = `background: ${INACTIVE_TAB_STYLE}`;
-            }
-            button.set_style(tab_color);
-        }
     }
 
     /** Clears watched tabs and removes all tabs */
@@ -458,6 +433,7 @@ export class Stack {
                 if (window) this.add(window);
             }
 
+            this.update_styles(true);
             this.update_positions(this.rect);
             this.restack();
 
@@ -662,7 +638,7 @@ export class Stack {
                         this.buttons.get(comp.button)?.set_style_class_name(INACTIVE_TAB);
                     }
 
-                    widget.set_style_class_name(ACTIVE_TAB);
+                    widget.set_style_class_name(this.active_tab_class());
                 }
             });
         });

@@ -13,6 +13,11 @@
             <summary>Border radius for active window hint, in pixels</summary>
         </key>
 
+        <key type="b" name="classic-accent-color">
+            <default>false</default>
+            <summary>Use classic orange instead of GNOME's accent colour</summary>
+        </key>
+
         <key type="u" name="gap-inner">
             <default>2</default>
             <summary>Gap between tiled windows, in pixels</summary>
@@ -257,10 +262,6 @@
             <summary>Move window to the rightward monitor</summary>
         </key>
 
-        <key type="s" name="hint-color-rgba">
-            <default>'rgba(251, 184, 108, 1)'</default>
-            <summary>The current active-hint-color in RGBA</summary>
-        </key>
         <key type="u" name="log-level">
             <default>0</default>
             <summary>

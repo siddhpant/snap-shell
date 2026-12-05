@@ -19,6 +19,7 @@ interface AppWidgets {
     mouse_cursor_focus_position: any;
     log_level: any;
     max_window_width: any;
+    classic_accent_color: any;
 }
 
 export default class PopShellPreferences extends ExtensionPreferences {
@@ -102,6 +103,38 @@ function settings_dialog_new(): Gtk.Container {
         }
     });
 
+    let syncing_color = false;
+    const sync_classic_accent = () => {
+        syncing_color = true;
+        try {
+            const enabled = ext.classic_accent_color();
+            if (app.classic_accent_color.get_active() !== enabled) {
+                app.classic_accent_color.set_active(enabled);
+            }
+        } finally {
+            syncing_color = false;
+        }
+    };
+
+    sync_classic_accent();
+
+    app.classic_accent_color.connect('state-set', (_widget: any, state: boolean) => {
+        if (syncing_color) return false;
+        ext.set_classic_accent_color(state);
+        Settings.sync();
+        return false;
+    });
+
+    const settings_changed_id = ext.ext.connect('changed', (_s: any, key: string) => {
+        if (key === 'classic-accent-color') {
+            sync_classic_accent();
+        }
+    });
+
+    (grid as any).connect('destroy', () => {
+        ext.ext.disconnect(settings_changed_id);
+    });
+
     return grid;
 }
 
@@ -146,6 +179,11 @@ function settings_dialog_view(): [AppWidgets, Gtk.Container] {
         xalign: 0.0,
     });
 
+    const classic_accent_color_label = new Gtk.Label({
+        label: 'Classic Orange Accent',
+        xalign: 0.0,
+    });
+
     const [inner_gap, outer_gap] = gaps_section(grid, 7);
 
     const settings = {
@@ -159,6 +197,7 @@ function settings_dialog_view(): [AppWidgets, Gtk.Container] {
         mouse_cursor_focus_position: build_combo(grid, 5, focus.FocusPosition, 'Mouse Cursor Focus Position'),
         log_level: build_combo(grid, 6, log.LOG_LEVELS, 'Log Level'),
         max_window_width: number_entry(),
+        classic_accent_color: new Gtk.Switch({ halign: Gtk.Align.END }),
     };
 
     grid.attach(snap_label, 0, 0, 1, 1);
@@ -178,6 +217,9 @@ function settings_dialog_view(): [AppWidgets, Gtk.Container] {
 
     grid.attach(max_window_width_label, 0, 10, 1, 1);
     grid.attach(settings.max_window_width, 1, 10, 1, 1);
+
+    grid.attach(classic_accent_color_label, 0, 11, 1, 1);
+    grid.attach(settings.classic_accent_color, 1, 11, 1, 1);
 
     return [settings, grid];
 }

@@ -47,10 +47,8 @@ const { cursor_rect, is_keyboard_op, is_resize_op, is_move_op } = Lib;
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 const {
     layoutManager,
-    loadTheme,
     overview,
     panel,
-    setThemeStylesheet,
     screenShield,
     sessionMode,
     windowAttentionHandler,
@@ -62,15 +60,6 @@ import { WorkspaceThumbnail } from 'resource:///org/gnome/shell/ui/workspaceThum
 import { WindowPreview } from 'resource:///org/gnome/shell/ui/windowPreview.js';
 import * as Tags from './tags.js';
 import { get_current_path } from './paths.js';
-
-const STYLESHEET_PATHS = ['light', 'dark', 'highcontrast'].map(stylesheet_path);
-const STYLESHEETS = STYLESHEET_PATHS.map((path) => Gio.File.new_for_path(path));
-
-enum Style {
-    Light,
-    Dark,
-    HighContrast,
-}
 
 interface Display {
     area: Rectangle;
@@ -114,9 +103,6 @@ export class Ext extends Ecs.System<ExtEvent> {
 
     /** Column sizes in snap-to-grid */
     column_size: number = 32;
-
-    /** The currently-loaded theme variant */
-    current_style: Style = Style.Dark;
 
     /** Set when the display configuration has been triggered for execution */
     displays_updating: SignalID | null = null;
@@ -335,14 +321,6 @@ export class Ext extends Ecs.System<ExtEvent> {
             /** Stateless global events */
             case 4:
                 switch (event.event) {
-                    case GlobalEvent.GtkShellChanged:
-                        this.on_gtk_shell_changed();
-                        break;
-
-                    case GlobalEvent.GtkThemeChanged:
-                        this.on_gtk_theme_change();
-                        break;
-
                     case GlobalEvent.MonitorsChanged:
                         this.update_display_configuration(false);
                         break;
@@ -515,6 +493,36 @@ export class Ext extends Ecs.System<ExtEvent> {
             overview.show();
             return false;
         });
+    }
+
+    update_overlay_style() {
+        if (this.settings.classic_accent_color()) {
+            this.overlay.add_style_class_name('pop-shell-classic');
+        } else {
+            this.overlay.remove_style_class_name('pop-shell-classic');
+        }
+    }
+
+    update_accent_color() {
+        if (indicator) {
+            const classic = this.settings.classic_accent_color();
+            if (indicator.toggle_classic_color.state !== classic) {
+                indicator.toggle_classic_color.setToggleState(classic);
+            }
+        }
+
+        this.update_overlay_style();
+
+        for (const window of this.windows.values()) {
+            window.update_border_style();
+        }
+        this.show_border_on_focused();
+
+        if (this.auto_tiler) {
+            for (const stack of this.auto_tiler.forest.stacks.values()) {
+                stack.update_styles();
+            }
+        }
     }
 
     exit_modes() {
@@ -1432,24 +1440,6 @@ export class Ext extends Ecs.System<ExtEvent> {
         }
     }
 
-    on_gtk_shell_changed() {
-        this.reload_theme();
-        load_theme(this.current_style);
-    }
-
-    on_gtk_theme_change() {
-        this.reload_theme();
-        load_theme(this.current_style);
-    }
-
-    reload_theme() {
-        this.current_style = this.settings.is_dark()
-            ? Style.Dark
-            : this.settings.is_high_contrast()
-                ? Style.HighContrast
-                : Style.Light;
-    }
-
     /** Handle window maximization notifications */
     on_maximize(win: Window.ShellWindow) {
         if (win.is_maximized()) {
@@ -1746,20 +1736,7 @@ export class Ext extends Ecs.System<ExtEvent> {
 
     /** Begin listening for signals from windows, and add any pre-existing windows. */
     signals_attach() {
-        this.reload_theme();
-        this.register_fn(() => load_theme(this.current_style));
-
-        if (this.settings.int) {
-            this.connect(this.settings.int, 'changed::gtk-theme', () => {
-                this.register(Events.global(GlobalEvent.GtkThemeChanged));
-            });
-        }
-
-        if (this.settings.shell) {
-            this.connect(this.settings.shell, 'changed::name', () => {
-                this.register(Events.global(GlobalEvent.GtkShellChanged));
-            });
-        }
+        this.update_overlay_style();
 
         this.tiler.queue.start(100, (movement) => {
             movement();
@@ -1803,6 +1780,11 @@ export class Ext extends Ecs.System<ExtEvent> {
                     if (indicator) indicator.toggle_active.setToggleState(this.settings.active_hint());
 
                     this.show_border_on_focused();
+                    break;
+                case 'active-hint-border-radius':
+                case 'classic-accent-color':
+                    this.update_accent_color();
+                    break;
                 case 'gap-inner':
                     this.on_gap_inner();
                     break;
@@ -1819,6 +1801,7 @@ export class Ext extends Ecs.System<ExtEvent> {
                     } else {
                         _hide_skip_taskbar_windows();
                     }
+                    break;
             }
         });
 
@@ -2596,7 +2579,6 @@ export default class PopShellExtension extends Extension {
             ext.dbus.stop();
             ext.exit_modes();
             ext.hide_all_borders();
-            unload_theme();
 
             layoutManager.removeChrome(ext.overlay);
 
@@ -2634,60 +2616,6 @@ function disable_window_attention_handler() {
     if (handler && handler._windowDemandsAttentionId) {
         global.display.disconnect(handler._windowDemandsAttentionId);
         handler._windowDemandsAttentionId = null;
-    }
-}
-
-function stylesheet_path(name: string) {
-    return get_current_path() + '/' + name + '.css';
-}
-
-// Removes the extension's stylesheets from the loaded theme.
-function unload_theme() {
-    const theme_context = St.ThemeContext.get_for_stage(global.stage);
-    const theme = theme_context.get_theme();
-    if (!theme) return;
-
-    for (const s of STYLESHEETS) {
-        theme.unload_stylesheet(s);
-    }
-
-    theme_context.set_theme(theme);
-}
-
-// Supplements the loaded theme with the extension's theme.
-function load_theme(style: Style): string | any {
-    let pop_stylesheet = Number(style);
-    try {
-        const theme_context = St.ThemeContext.get_for_stage(global.stage);
-
-        const existing_theme: null | any = theme_context.get_theme();
-
-        const pop_stylesheet_path = STYLESHEET_PATHS[pop_stylesheet];
-
-        if (existing_theme) {
-            /* Must unload stylesheets, or else the previously loaded
-             * stylesheets will persist when loadTheme() is called
-             * (found in source code of imports.ui.main).
-             */
-            for (const s of STYLESHEETS) {
-                existing_theme.unload_stylesheet(s);
-            }
-
-            // Merge theme update with pop shell styling
-            existing_theme.load_stylesheet(STYLESHEETS[pop_stylesheet]);
-
-            // Perform theme update
-            theme_context.set_theme(existing_theme);
-        } else {
-            // User does not have a theme loaded, so use pop styling + default
-            setThemeStylesheet(pop_stylesheet_path);
-            loadTheme();
-        }
-
-        return pop_stylesheet_path;
-    } catch (e) {
-        log.error('failed to load stylesheet: ' + e);
-        return null;
     }
 }
 

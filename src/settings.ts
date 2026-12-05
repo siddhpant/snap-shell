@@ -1,8 +1,5 @@
 import Gio from 'gi://Gio';
-import Gdk from 'gi://Gdk';
 import { get_current_path } from './paths.js';
-
-const DARK = ['dark', 'adapta', 'plata', 'dracula'];
 
 interface Settings extends GObject.Object {
     get_boolean(key: string): boolean;
@@ -10,9 +7,6 @@ interface Settings extends GObject.Object {
 
     get_uint(key: string): number;
     set_uint(key: string, value: number): void;
-
-    get_string(key: string): string;
-    set_string(key: string, value: string): void;
 
     bind(key: string, object: GObject.Object, property: string, flags: any): void;
 }
@@ -46,6 +40,7 @@ function settings_new_schema(schema: string): Settings {
 
 const ACTIVE_HINT = 'active-hint';
 const ACTIVE_HINT_BORDER_RADIUS = 'active-hint-border-radius';
+const CLASSIC_ACCENT_COLOR = 'classic-accent-color';
 const STACKING_WITH_MOUSE = 'stacking-with-mouse';
 const COLUMN_SIZE = 'column-size';
 const EDGE_TILING = 'edge-tiling';
@@ -55,8 +50,6 @@ const ROW_SIZE = 'row-size';
 const SMART_GAPS = 'smart-gaps';
 const SNAP_TO_GRID = 'snap-to-grid';
 const TILE_BY_DEFAULT = 'tile-by-default';
-const HINT_COLOR_RGBA = 'hint-color-rgba';
-const DEFAULT_RGBA_COLOR = 'rgba(251, 184, 108, 1)'; //pop-orange
 const LOG_LEVEL = 'log-level';
 const SHOW_SKIPTASKBAR = 'show-skip-taskbar';
 const MOUSE_CURSOR_FOLLOWS_ACTIVE_WINDOW = 'mouse-cursor-follows-active-window';
@@ -65,9 +58,7 @@ const MAX_WINDOW_WIDTH = 'max-window-width';
 
 export class ExtensionSettings {
     ext: Settings = settings_new_schema('org.gnome.shell.extensions.pop-shell');
-    int: Settings | null = settings_new_id('org.gnome.desktop.interface');
     mutter: Settings | null = settings_new_id('org.gnome.mutter');
-    shell: Settings | null = settings_new_id('org.gnome.shell.extensions.user-theme');
 
     // Getters
 
@@ -77,6 +68,10 @@ export class ExtensionSettings {
 
     active_hint_border_radius(): number {
         return this.ext.get_uint(ACTIVE_HINT_BORDER_RADIUS);
+    }
+
+    classic_accent_color(): boolean {
+        return this.ext.get_boolean(CLASSIC_ACCENT_COLOR);
     }
 
     stacking_with_mouse(): boolean {
@@ -97,30 +92,6 @@ export class ExtensionSettings {
 
     gap_outer(): number {
         return this.ext.get_uint(GAP_OUTER);
-    }
-
-    hint_color_rgba() {
-        let rgba = this.ext.get_string(HINT_COLOR_RGBA);
-        let valid_color = new Gdk.RGBA().parse(rgba);
-
-        if (!valid_color) {
-            return DEFAULT_RGBA_COLOR;
-        }
-
-        return rgba;
-    }
-
-    theme(): string {
-        return this.shell ? this.shell.get_string('name') : this.int ? this.int.get_string('gtk-theme') : 'Adwaita';
-    }
-
-    is_dark(): boolean {
-        const theme = this.theme().toLowerCase();
-        return DARK.some((dark) => theme.includes(dark));
-    }
-
-    is_high_contrast(): boolean {
-        return this.theme().toLowerCase() === 'highcontrast';
     }
 
     row_size(): number {
@@ -171,6 +142,10 @@ export class ExtensionSettings {
 
     set_active_hint_border_radius(set: number) {
         this.ext.set_uint(ACTIVE_HINT_BORDER_RADIUS, set);
+    }
+
+    set_classic_accent_color(set: boolean) {
+        this.ext.set_boolean(CLASSIC_ACCENT_COLOR, set);
     }
 
     set_stacking_with_mouse(set: boolean) {
