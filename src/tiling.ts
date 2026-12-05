@@ -1,4 +1,3 @@
-// import * as Ecs from './ecs.js';
 import * as GrabOp from './grab_op.js';
 import * as Lib from './lib.js';
 import * as Log from './log.js';

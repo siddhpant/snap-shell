@@ -41,7 +41,6 @@ export class ShellWindow {
     meta: Meta.Window;
     ext: Ext;
     stack: number | null = null;
-    known_workspace: number;
     grab: boolean = false;
     activate_after_move: boolean = false;
     ignore_detach: boolean = false;
@@ -71,7 +70,8 @@ export class ShellWindow {
         this.meta = window;
         this.ext = ext;
 
-        this.known_workspace = this.workspace_id();
+        // Moves the window to the first workspace if it has none.
+        this.workspace_id();
 
         // Float fullscreen windows by default, such as Kodi.
         if (this.meta.is_fullscreen()) {
@@ -212,8 +212,6 @@ export class ShellWindow {
      * Window is maximized, 0 gapped or smart gapped
      */
     is_max_screen(): boolean {
-        // log.debug(`title: ${this.meta.get_title()}`);
-        // log.debug(`max: ${this.is_maximized()}, 0-gap: ${this.ext.settings.gap_inner() === 0}, smart: ${this.smart_gapped}`);
         return this.is_maximized() || this.ext.settings.gap_inner() === 0 || this.smart_gapped;
     }
 
@@ -470,8 +468,7 @@ export class ShellWindow {
                     const parent = window.meta.get_transient_for();
                     const window_actor = window.meta.get_compositor_private();
                     if (!parent || !window_actor) continue;
-                    const parent_actor = parent.get_compositor_private();
-                    if (!parent_actor && parent_actor !== actor) continue;
+                    if (!parent.get_compositor_private()) continue;
                     win_group.set_child_below_sibling(border, window_actor);
                 }
             }

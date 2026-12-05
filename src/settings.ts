@@ -1,4 +1,3 @@
-// const Me = imports.misc.extensionUtils.getCurrentExtension();
 import Gio from 'gi://Gio';
 import Gdk from 'gi://Gdk';
 import { get_current_path } from './paths.js';
@@ -21,11 +20,7 @@ interface Settings extends GObject.Object {
 function settings_new_id(schema_id: string): Settings | null {
     try {
         return new Gio.Settings({ schema_id });
-    } catch (why) {
-        if (schema_id !== 'org.gnome.shell.extensions.user-theme') {
-            // global.log(`failed to get settings for ${schema_id}: ${why}`);
-        }
-
+    } catch {
         return null;
     }
 }
@@ -187,10 +182,6 @@ export class ExtensionSettings {
         this.ext.set_boolean(STACKING_WITH_MOUSE, set);
     }
 
-    set_column_size(size: number) {
-        this.ext.set_uint(COLUMN_SIZE, size);
-    }
-
     set_edge_tiling(enable: boolean) {
         this.mutter?.set_boolean(EDGE_TILING, enable);
     }
@@ -205,20 +196,6 @@ export class ExtensionSettings {
 
     set_gap_outer(gap: number) {
         this.ext.set_uint(GAP_OUTER, gap);
-    }
-
-    set_hint_color_rgba(rgba: string) {
-        let valid_color = new Gdk.RGBA().parse(rgba);
-
-        if (valid_color) {
-            this.ext.set_string(HINT_COLOR_RGBA, rgba);
-        } else {
-            this.ext.set_string(HINT_COLOR_RGBA, DEFAULT_RGBA_COLOR);
-        }
-    }
-
-    set_row_size(size: number) {
-        this.ext.set_uint(ROW_SIZE, size);
     }
 
     set_smart_gaps(set: boolean) {

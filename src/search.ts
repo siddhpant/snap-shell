@@ -264,9 +264,7 @@ export class Search {
                 Main.popModal(this.grab_handle);
                 this.grab_handle = null;
             }
-        } catch (error) {
-            // global.logError(error);
-        }
+        } catch {}
 
         this.reset();
         this.remove_injections();
@@ -302,10 +300,6 @@ export class Search {
 
     icon_size() {
         return 34;
-    }
-
-    get list_max() {
-        return 7;
     }
 
     reset() {

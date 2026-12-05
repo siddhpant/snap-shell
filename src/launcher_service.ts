@@ -22,7 +22,6 @@ export class LauncherService {
                 const [bytes] = stdout.read_line_finish(res);
                 if (bytes) {
                     const string = byteArray.toString(bytes);
-                    // log.debug(`received response from launcher service: ${string}`)
                     callback(JSON.parse(string));
                     this.service.stdout.read_line_async(0, this.service.cancellable, generator);
                 }
@@ -73,8 +72,6 @@ export class LauncherService {
 
             close_stream(service.stdin);
             close_stream(service.stdin);
-
-            // service.child.send_signal(15)
 
             return false;
         });

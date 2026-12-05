@@ -11,7 +11,6 @@ import type { JsonIPC } from './launcher_service.js';
 
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
-import Meta from 'gi://Meta';
 import Gio from 'gi://Gio';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -269,40 +268,6 @@ export class Launcher extends search.Search {
                 return;
             }
         }
-    }
-
-    list_workspace(ext: Ext) {
-        for (const window of ext.tab_list(Meta.TabList.NORMAL, null)) {
-            this.windows.insert(window);
-        }
-    }
-
-    load_desktop_files() {
-        log.warn('pop-shell: deprecated function called (launcher::load_desktop_files)');
-    }
-
-    locate_by_app_info(info: any): null | ShellWindow {
-        const workspace = this.ext.active_workspace();
-        const exec_info: null | string = info.get_string('Exec');
-        const exec = exec_info?.split(' ').shift()?.split('/').pop();
-        if (exec) {
-            for (const window of this.ext.tab_list(Meta.TabList.NORMAL, null)) {
-                if (window.meta.get_workspace().index() !== workspace) continue;
-
-                const pid = window.meta.get_pid();
-                if (pid !== -1) {
-                    try {
-                        let f = Gio.File.new_for_path(`/proc/${pid}/cmdline`);
-                        const [, bytes] = f.load_contents(null);
-                        const output: string = imports.byteArray.toString(bytes);
-                        const cmd = output.split(' ').shift()?.split('/').pop();
-                        if (cmd === exec) return window;
-                    } catch (_) {}
-                }
-            }
-        }
-
-        return null;
     }
 
     open(ext: Ext) {

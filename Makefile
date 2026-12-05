@@ -76,11 +76,6 @@ else
 	sleep 3
 endif
 
-update-repository:
-	git fetch origin
-	git reset --hard origin/master
-	git clean -fd
-
 zip-file: all
 	cd _build && zip -qr "../$(UUID)_$(VERSION).zip" .
 
