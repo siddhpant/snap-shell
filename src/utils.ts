@@ -8,11 +8,6 @@ import GObject from 'gi://GObject';
 const { Ok, Err } = result;
 const { Error } = error;
 
-export function is_wayland(): boolean {
-    // GNOME 50+ removed X11 support; always Wayland
-    return true;
-}
-
 export function block_signal(object: GObject.Object, signal: SignalID) {
     GObject.signal_handler_block(object, signal);
 }

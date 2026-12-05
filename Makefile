@@ -72,11 +72,7 @@ restart-shell:
 ifneq ($(WAYLAND_DISPLAY),) # Don't restart if WAYLAND_DISPLAY is set
 	@echo "WAYLAND_DISPLAY is set, not restarting shell";
 else
-	if bash -c 'xprop -root &> /dev/null'; then \
-		pkill -HUP gnome-shell; \
-	else \
-		gnome-session-quit --logout; \
-	fi
+	gnome-session-quit --logout
 	sleep 3
 endif
 

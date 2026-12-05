@@ -176,11 +176,11 @@ Disabled by default, this mode manages windows using a tree-based tiling window 
 There is file `$XDG_CONFIG_HOME/pop-shell/config.json` where you can add the following structure:
 ```
 {
-  class: "<WM_CLASS String from xprop>",
+  class: "<WM_CLASS String>",
   title: "<Optional Window Title>"
 }
 ```
-For example, doing `xprop` on GNOME Settings (or GNOME Control Center), the WM_CLASS values are `gnome-control-center` and `Gnome-control-center`. Use the second value (Gnome-control-center), which pop-shell will read. The `title` field is optional.
+You can find a window's WM_CLASS in Looking Glass (press `Alt` + `F2`, run `lg`, and open the Windows tab). For example, GNOME Settings has the WM_CLASS `org.gnome.Settings`. The `title` field is optional.
 
 After applying changes in `config.json`, you can reload the tiling if it doesn't work the first time.
 
@@ -194,7 +194,7 @@ Please install the following as dependencies when developing:
 - Latest `npm` (comes with NodeJS)
 - `npm install typescript@latest`
 
-While working on the shell, you can recompile, reconfigure, reinstall, and restart GNOME Shell with logging with `make debug`. Note that this only works reliably in X11 sessions, since Wayland will exit to the login screen on restarting the shell.
+While working on the shell, you can recompile, reconfigure, reinstall, and restart GNOME Shell with logging with `make debug`. Note that GNOME Shell cannot be restarted in place on Wayland, so the restart is skipped when run from inside the session; log out and back in to load the changes.
 
 [Discussions welcome on Pop Chat](https://chat.pop-os.org/pop-os/channels/development)
 
