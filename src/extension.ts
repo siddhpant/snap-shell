@@ -869,7 +869,11 @@ export class Ext extends Ecs.System<ExtEvent> {
                     if (prev_window.stack !== stack) {
                         stack_object.auto_activate();
                         this.prev_focused = [null, stack_object.active];
-                        this.windows.get(stack_object.active)?.activate();
+
+                        // Leave the pointer where it is, as the user closed a
+                        // window rather than moving to another one, and may
+                        // well have done so with its tab's close button.
+                        this.windows.get(stack_object.active)?.activate(false);
                     }
                 }
             }
