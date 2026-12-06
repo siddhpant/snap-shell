@@ -23,6 +23,8 @@ export class Indicator {
 
     entry_gaps: any;
 
+    private close_menu_id: SignalID | null = null;
+
     constructor(ext: Ext) {
         this.button = new Button(0.0, _('Snap Shell Settings'));
 
@@ -79,7 +81,7 @@ export class Indicator {
         });
 
         bm.addMenuItem(this.toggle_tiled);
-        bm.addMenuItem(floating_window_exceptions(ext, bm));
+        bm.addMenuItem(floating_window_exceptions(ext, () => this.close_menu_later()));
 
         bm.addMenuItem(menu_separator(''));
         bm.addMenuItem(shortcuts());
@@ -92,7 +94,23 @@ export class Indicator {
         bm.addMenuItem(this.entry_gaps);
     }
 
+    /** Closes the menu after a short delay */
+    close_menu_later() {
+        if (this.close_menu_id !== null) GLib.source_remove(this.close_menu_id);
+
+        this.close_menu_id = GLib.timeout_add(GLib.PRIORITY_LOW, 300, () => {
+            this.close_menu_id = null;
+            this.button.menu.close();
+            return false;
+        });
+    }
+
     destroy() {
+        if (this.close_menu_id !== null) {
+            GLib.source_remove(this.close_menu_id);
+            this.close_menu_id = null;
+        }
+
         this.button.destroy();
     }
 }
@@ -101,7 +119,7 @@ function menu_separator(text: any): any {
     return new PopupSeparatorMenuItem(text);
 }
 
-function floating_window_exceptions(ext: Ext, menu: any): any {
+function floating_window_exceptions(ext: Ext, close_menu: () => void): any {
     let label = new St.Label({ text: 'Floating Window Exceptions' });
     label.set_x_expand(true);
 
@@ -116,11 +134,7 @@ function floating_window_exceptions(ext: Ext, menu: any): any {
     base.add_child(widget);
     base.connect('activate', () => {
         ext.exception_dialog();
-
-        GLib.timeout_add(GLib.PRIORITY_LOW, 300, () => {
-            menu.close();
-            return false;
-        });
+        close_menu();
     });
 
     return base;

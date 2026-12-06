@@ -24,7 +24,6 @@ interface AppWidgets {
 
 export default class SnapShellPreferences extends ExtensionPreferences {
     getPreferencesWidget() {
-        globalThis.snapShellExtension = this;
         return settings_dialog_new();
     }
 }

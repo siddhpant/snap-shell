@@ -151,9 +151,22 @@ export class Ext extends Ecs.System<ExtEvent> {
     /** Initially set to true when the extension is initializing */
     init: boolean = true;
 
-    was_locked: boolean = false;
+    /** Whether the keybindings, D-Bus service and panel indicator are set up, which they aren't while the screen is locked */
+    private interactive: boolean = false;
 
     private workareas_update: null | SignalID = null;
+
+    /** Main loop sources added by timeout_add(), which are removed on destroy() */
+    private sources: Set<SignalID> = new Set();
+
+    /** Migrations of tiling trees across displays which are in progress */
+    private migration_executors: Set<exec.OnceExecutor<any, any>> = new Set();
+
+    /** Floating window exceptions dialogs which are being listened to */
+    private exception_processes: Set<utils.AsyncIPC> = new Set();
+
+    /** The dialog for adding a floating window exception, while it is open */
+    private exception_add_dialog: add_exception.AddExceptionDialog | null = null;
 
     /** Record of misc. global objects and their attached signals */
     private signals: Map<GObject.Object, Array<SignalID>> = new Map();
@@ -236,30 +249,7 @@ export class Ext extends Ecs.System<ExtEvent> {
                 if (!win.actor_exists()) return;
 
                 if (event.kind.tag === 1) {
-                    const { window } = event;
-
-                    let movement = this.movements.remove(window.entity);
-                    if (!movement) return;
-
-                    let actor = window.meta.get_compositor_private();
-                    if (!actor) {
-                        this.auto_tiler?.detach_window(this, window.entity);
-                        return;
-                    }
-
-                    actor.remove_all_transitions();
-                    const { x, y, width, height } = movement;
-
-                    window.meta.move_resize_frame(true, x, y, width, height);
-                    window.meta.move_frame(true, x, y);
-
-                    this.monitors.insert(window.entity, [win.meta.get_monitor(), win.workspace_id()]);
-
-                    if (win.activate_after_move) {
-                        win.activate_after_move = false;
-                        win.activate();
-                    }
-
+                    this.move_window(win);
                     return;
                 }
 
@@ -368,6 +358,48 @@ export class Ext extends Ecs.System<ExtEvent> {
         return signal;
     }
 
+    /// Connects a callback signal to an actor, and records the signal until the actor is destroyed.
+    connect_actor(actor: Clutter.Actor, signal: string, callback: (...args: any) => boolean | void): SignalID {
+        if (!this.signals.has(actor)) {
+            this.connect(actor, 'destroy', () => {
+                this.signals.delete(actor);
+            });
+        }
+
+        return this.connect(actor, signal, callback);
+    }
+
+    /// Disconnects a signal which was connected with connect().
+    disconnect(object: GObject.Object, signal: SignalID) {
+        object.disconnect(signal);
+
+        const entry = this.signals.get(object);
+        if (entry) {
+            const index = entry.indexOf(signal);
+            if (index !== -1) entry.splice(index, 1);
+            if (entry.length === 0) this.signals.delete(object);
+        }
+    }
+
+    /// Adds a timeout, which is removed on destroy() if it is still pending.
+    timeout_add(priority: number, interval: number, callback: () => boolean): SignalID {
+        const source = GLib.timeout_add(priority, interval, () => {
+            if (callback()) return true;
+
+            this.sources.delete(source);
+            return false;
+        });
+
+        this.sources.add(source);
+
+        return source;
+    }
+
+    /// Removes a timeout which was added with timeout_add().
+    source_remove(source: SignalID) {
+        if (this.sources.delete(source)) GLib.source_remove(source);
+    }
+
     connect_meta(win: Window.ShellWindow, signal: string, callback: (...args: any[]) => void): number {
         const id = win.meta.connect(signal, () => {
             if (win.actor_exists()) callback();
@@ -387,14 +419,9 @@ export class Ext extends Ecs.System<ExtEvent> {
     connect_window(win: Window.ShellWindow) {
         const size_event = () => {
             const old = this.size_requests.get(win.meta);
+            if (old) this.source_remove(old);
 
-            if (old) {
-                try {
-                    GLib.source_remove(old);
-                } catch (_) { }
-            }
-
-            const new_s = GLib.timeout_add(GLib.PRIORITY_LOW, 500, () => {
+            const new_s = this.timeout_add(GLib.PRIORITY_LOW, 500, () => {
                 this.register(Events.window_event(win, WindowEvent.Size));
                 this.size_requests.delete(win.meta);
                 return false;
@@ -445,6 +472,12 @@ export class Ext extends Ecs.System<ExtEvent> {
                 this.tiling_config_reapply();
             },
         );
+
+        d.dialog.connect('closed', () => {
+            if (this.exception_add_dialog === d) this.exception_add_dialog = null;
+        });
+
+        this.exception_add_dialog = d;
         d.open();
     }
 
@@ -470,17 +503,23 @@ export class Ext extends Ecs.System<ExtEvent> {
         const ipc = utils.async_process_ipc(['gjs', '--module', path]);
 
         if (ipc) {
+            this.exception_processes.add(ipc);
+
             const generator = (stdout: any, res: any) => {
+                // The extension was disabled, which killed the dialog.
+                if (!this.exception_processes.has(ipc)) return;
+
                 try {
                     const [bytes] = stdout.read_line_finish(res);
-                    if (bytes) {
-                        if (event_handler(new TextDecoder().decode(bytes).trim())) {
-                            ipc.stdout.read_line_async(0, ipc.cancellable, generator);
-                        }
+                    if (bytes && event_handler(new TextDecoder().decode(bytes).trim())) {
+                        ipc.stdout.read_line_async(0, ipc.cancellable, generator);
+                        return;
                     }
                 } catch (why) {
                     log.error(`failed to read response from floating exceptions dialog: ${why}`);
                 }
+
+                this.exception_processes.delete(ipc);
             };
 
             ipc.stdout.read_line_async(0, ipc.cancellable, generator);
@@ -488,7 +527,7 @@ export class Ext extends Ecs.System<ExtEvent> {
     }
 
     exception_select() {
-        GLib.timeout_add(GLib.PRIORITY_LOW, 500, () => {
+        this.timeout_add(GLib.PRIORITY_LOW, 500, () => {
             this.exception_selecting = true;
             overview.show();
             return false;
@@ -528,6 +567,43 @@ export class Ext extends Ecs.System<ExtEvent> {
     exit_modes() {
         this.tiler.exit(this);
         this.overlay.visible = false;
+    }
+
+    /** Sets up what lets the user control the extension, and removes it while the screen is locked */
+    update_lock_state() {
+        const locked = sessionMode.isLocked;
+        if (this.interactive === !locked) return;
+
+        if (locked) {
+            this.exit_modes();
+            this.unset_grab_op();
+            this.interaction_remove();
+        } else {
+            this.interaction_add();
+        }
+    }
+
+    private interaction_add() {
+        this.keybindings.enable(this.keybindings.global).enable(this.keybindings.window_focus);
+        this.tiler.enable_keybindings(this);
+        this.dbus.start();
+
+        indicator = new PanelSettings.Indicator(this);
+        panel.addToStatusArea('snap-shell', indicator.button);
+
+        this.interactive = true;
+    }
+
+    private interaction_remove() {
+        this.keybindings.disable(this.keybindings.global).disable(this.keybindings.window_focus);
+        this.tiler.disable_keybindings(this);
+        this.dbus.stop();
+
+        indicator?.destroy();
+        indicator = null;
+        this.button = null;
+
+        this.interactive = false;
     }
 
     find_unused_workspace(monitor: number): [number, any] {
@@ -666,6 +742,31 @@ export class Ext extends Ecs.System<ExtEvent> {
 
         this.column_size = this.settings.column_size() * this.dpi;
         this.row_size = this.settings.row_size() * this.dpi;
+    }
+
+    /** Moves a window to the position queued for it, if there is one */
+    move_window(win: Window.ShellWindow) {
+        const movement = this.movements.remove(win.entity);
+        if (!movement) return;
+
+        const actor = win.meta.get_compositor_private();
+        if (!actor) {
+            this.auto_tiler?.detach_window(this, win.entity);
+            return;
+        }
+
+        actor.remove_all_transitions();
+        const { x, y, width, height } = movement;
+
+        win.meta.move_resize_frame(true, x, y, width, height);
+        win.meta.move_frame(true, x, y);
+
+        this.monitors.insert(win.entity, [win.meta.get_monitor(), win.workspace_id()]);
+
+        if (win.activate_after_move) {
+            win.activate_after_move = false;
+            win.activate();
+        }
     }
 
     monitor_work_area(monitor: number): Rectangle {
@@ -1347,7 +1448,7 @@ export class Ext extends Ecs.System<ExtEvent> {
 
                 const workspace = this.active_workspace();
 
-                this.drag_signal = GLib.timeout_add(GLib.PRIORITY_LOW, 200, () => {
+                this.drag_signal = this.timeout_add(GLib.PRIORITY_LOW, 200, () => {
                     this.overlay.visible = false;
 
                     if (!win || !this.auto_tiler || !this.grab_op || this.grab_op.entity !== entity) {
@@ -1573,11 +1674,8 @@ export class Ext extends Ecs.System<ExtEvent> {
         let win = this.get_window(window);
         if (win) {
             const entity = win.entity;
-            actor.connect('destroy', () => {
-                if (win && win.border) {
-                    win.border.destroy();
-                    win.border = null;
-                }
+            this.connect_actor(actor, 'destroy', () => {
+                win?.destroy_border();
 
                 this.on_destroy(entity);
 
@@ -1703,7 +1801,7 @@ export class Ext extends Ecs.System<ExtEvent> {
     restack() {
         // NOTE: Workaround for GNOME Shell showing our hidden windows on a workspace switch
         let attempts = 0;
-        GLib.timeout_add(GLib.PRIORITY_LOW, 50, () => {
+        this.timeout_add(GLib.PRIORITY_LOW, 50, () => {
             if (this.auto_tiler) {
                 for (const container of this.auto_tiler.forest.stacks.values()) {
                     container.restack();
@@ -1815,15 +1913,7 @@ export class Ext extends Ecs.System<ExtEvent> {
             this.register(Events.global(GlobalEvent.MonitorsChanged));
         });
 
-        this.connect(sessionMode, 'updated', () => {
-            if (indicator) {
-                indicator.button.visible = !sessionMode.isLocked;
-            }
-
-            if (sessionMode.isLocked) {
-                this.exit_modes();
-            }
-        });
+        this.connect(sessionMode, 'updated', () => this.update_lock_state());
 
         this.connect(overview, 'showing', () => {
             this.register(Events.global(GlobalEvent.OverviewShown));
@@ -1954,7 +2044,7 @@ export class Ext extends Ecs.System<ExtEvent> {
             this.prev_focused = [null, null];
         });
 
-        St.ThemeContext.get_for_stage(global.stage).connect('notify::scale-factor', () => this.update_scale());
+        this.connect(St.ThemeContext.get_for_stage(global.stage), 'notify::scale-factor', () => this.update_scale());
 
         // Modes
 
@@ -1993,6 +2083,59 @@ export class Ext extends Ecs.System<ExtEvent> {
         this.tiler.queue.stop();
 
         this.signals.clear();
+    }
+
+    /** Undoes everything done since the extension was enabled */
+    destroy() {
+        this.exit_modes();
+        this.unset_grab_op();
+        if (this.interactive) this.interaction_remove();
+
+        this.injections_remove();
+        this.signals_remove();
+
+        // Before the windows are moved back below, so that it doesn't call back into us.
+        for (const window of this.windows.values()) {
+            this.window_signals.take_with(window.entity, (signals) => {
+                for (const signal of signals) window.meta.disconnect(signal);
+            });
+        }
+
+        if (this.auto_tiler) {
+            this.auto_tiler.destroy(this);
+            this.auto_tiler = null;
+
+            // Hand dragging windows to the screen edges back to GNOME.
+            this.settings.set_edge_tiling(true);
+        }
+
+        // Tiled windows were queued to move back to where they were before
+        // being tiled, which has to happen now, as the queue is dropped below.
+        for (const window of this.windows.values()) this.move_window(window);
+
+        this.clear_events();
+
+        for (const window of this.windows.values()) window.destroy_border();
+        Window.remove_sources();
+
+        for (const source of this.sources) GLib.source_remove(source);
+        this.sources.clear();
+        this.size_requests.clear();
+
+        for (const executor of this.migration_executors) executor.stop();
+        this.migration_executors.clear();
+
+        this.exception_add_dialog?.close();
+        this.exception_add_dialog = null;
+
+        for (const ipc of this.exception_processes) {
+            ipc.cancellable.cancel();
+            ipc.child.force_exit();
+        }
+        this.exception_processes.clear();
+
+        layoutManager.removeChrome(this.overlay);
+        this.overlay.destroy();
     }
 
     size_signals_block(win: Window.ShellWindow) {
@@ -2073,7 +2216,7 @@ export class Ext extends Ecs.System<ExtEvent> {
 
             if (indicator) indicator.toggle_tiled.setToggleState(false);
 
-            this.button.icon.gicon = this.button_gio_icon_auto_off; // type: Gio.Icon
+            if (this.button) this.button.icon.gicon = this.button_gio_icon_auto_off; // type: Gio.Icon
 
             if (this.settings.active_hint()) {
                 this.show_border_on_focused();
@@ -2099,7 +2242,7 @@ export class Ext extends Ecs.System<ExtEvent> {
         this.auto_tiler = tiler;
 
         this.settings.set_tile_by_default(true);
-        this.button.icon.gicon = this.button_gio_icon_auto_on; // type: Gio.Icon
+        if (this.button) this.button.icon.gicon = this.button_gio_icon_auto_on; // type: Gio.Icon
 
         for (const window of this.windows.values()) {
             if (window.is_tilable(this)) {
@@ -2118,7 +2261,7 @@ export class Ext extends Ecs.System<ExtEvent> {
     /** Calls a function once windows are no longer queued for movement. */
     schedule_idle(func: () => boolean): boolean {
         if (!this.movements.is_empty()) {
-            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+            this.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
                 if (!this.movements.is_empty()) return true;
                 return func();
             });
@@ -2135,7 +2278,7 @@ export class Ext extends Ecs.System<ExtEvent> {
     unset_grab_op() {
         if (this.drag_signal !== null) {
             this.overlay.visible = false;
-            GLib.source_remove(this.drag_signal);
+            this.source_remove(this.drag_signal);
             this.drag_signal = null;
         }
 
@@ -2186,9 +2329,9 @@ export class Ext extends Ecs.System<ExtEvent> {
 
         if (!displays_ready() || !primary_display_ready(this)) {
             if (this.displays_updating !== null) return;
-            if (this.workareas_update !== null) GLib.source_remove(this.workareas_update);
+            if (this.workareas_update !== null) this.source_remove(this.workareas_update);
 
-            this.workareas_update = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
+            this.workareas_update = this.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => {
                 this.register_fn(() => {
                     this.update_display_configuration(workareas_only);
                 });
@@ -2227,7 +2370,10 @@ export class Ext extends Ecs.System<ExtEvent> {
         const apply_migrations = (assigned_monitors: Set<number>) => {
             if (!migrations) return;
 
-            new exec.OnceExecutor<Migration, Migration[]>(migrations).start(
+            const executor = new exec.OnceExecutor<Migration, Migration[]>(migrations);
+            this.migration_executors.add(executor);
+
+            executor.start(
                 500,
                 ([fork, new_monitor, workspace, find_workspace]) => {
                     let new_workspace;
@@ -2248,7 +2394,10 @@ export class Ext extends Ecs.System<ExtEvent> {
 
                     return true;
                 },
-                () => update_tiling(),
+                () => {
+                    this.migration_executors.delete(executor);
+                    update_tiling();
+                },
             );
         };
 
@@ -2304,15 +2453,15 @@ export class Ext extends Ecs.System<ExtEvent> {
             return;
         }
 
-        if (this.displays_updating !== null) GLib.source_remove(this.displays_updating);
+        if (this.displays_updating !== null) this.source_remove(this.displays_updating);
 
         if (this.workareas_update !== null) {
-            GLib.source_remove(this.workareas_update);
+            this.source_remove(this.workareas_update);
             this.workareas_update = null;
         }
 
         // Delay actions in case of temporary connection loss
-        this.displays_updating = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => {
+        this.displays_updating = this.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => {
             (() => {
                 if (!this.auto_tiler) return;
 
@@ -2415,7 +2564,7 @@ export class Ext extends Ecs.System<ExtEvent> {
             let window_app: any, name: string;
 
             try {
-                window_app = Window.window_tracker.get_window_app(meta);
+                window_app = Shell.WindowTracker.get_default().get_window_app(meta);
                 name = window_app.get_name().replace(/&/g, '&amp;');
             } catch (e) {
                 return null;
@@ -2450,10 +2599,10 @@ export class Ext extends Ecs.System<ExtEvent> {
             };
 
             if (this.auto_tiler && !win.meta.minimized && win.is_tilable(this)) {
-                let id = actor.connect('first-frame', () => {
+                const id = this.connect_actor(actor, 'first-frame', () => {
                     this.auto_tiler?.auto_tile(this, win, this.init);
                     grab_focus();
-                    actor.disconnect(id);
+                    this.disconnect(actor, id);
                 });
             } else {
                 grab_focus();
@@ -2516,22 +2665,16 @@ export class Ext extends Ecs.System<ExtEvent> {
 let ext: Ext | null = null;
 let indicator: Indicator | null = null;
 
-declare global {
-    var snapShellExtension: any;
-}
-
 export default class SnapShellExtension extends Extension {
     enable() {
-        globalThis.snapShellExtension = this;
+        ext = new Ext();
+
+        log.set_settings(ext.settings.ext);
         log.info('enable');
 
-        if (!ext) {
-            ext = new Ext();
-
-            ext.register_fn(() => {
-                if (ext?.auto_tiler) ext.snap_windows();
-            });
-        }
+        ext.register_fn(() => {
+            if (ext?.auto_tiler) ext.snap_windows();
+        });
 
         if (ext.settings.show_skiptaskbar()) {
             _show_skip_taskbar_windows(ext);
@@ -2539,66 +2682,35 @@ export default class SnapShellExtension extends Extension {
             _hide_skip_taskbar_windows();
         }
 
-        if (ext.was_locked) {
-            ext.was_locked = false;
-            return;
-        }
-
         ext.injections_add();
         ext.signals_attach();
-        ext.dbus.start();
 
         disable_window_attention_handler();
 
         layoutManager.addChrome(ext.overlay);
 
-        if (!indicator) {
-            indicator = new PanelSettings.Indicator(ext);
-            panel.addToStatusArea('snap-shell', indicator.button);
-        }
-
-        ext.keybindings.enable(ext.keybindings.global).enable(ext.keybindings.window_focus);
-        ext.tiler.enable_keybindings(ext);
+        ext.update_lock_state();
 
         if (ext.settings.tile_by_default()) {
             ext.auto_tile_on();
         }
     }
+
+    // The unlock-dialog session mode keeps Snap Shell enabled while the screen
+    // is locked. Disabling it would throw away the tiling layout (the window
+    // tree, with its stacks and split ratios), and every window would be tiled
+    // anew on unlock. While the screen is locked, its keybindings, D-Bus
+    // service and panel indicator are removed, see Ext.update_lock_state().
     disable() {
         log.info('disable');
 
-        if (ext) {
-            if (sessionMode.isLocked) {
-                ext.was_locked = true;
-                return;
-            }
+        ext?.destroy();
+        ext = null;
 
-            delete globalThis.snapShellExtension;
-            ext.injections_remove();
-            ext.signals_remove();
-            ext.dbus.stop();
-            ext.exit_modes();
-            ext.hide_all_borders();
-
-            layoutManager.removeChrome(ext.overlay);
-
-            ext.keybindings.disable(ext.keybindings.global).disable(ext.keybindings.window_focus);
-            ext.tiler.disable_keybindings(ext);
-
-            if (ext.auto_tiler) {
-                ext.auto_tiler.destroy(ext);
-                ext.auto_tiler = null;
-            }
-
-            _hide_skip_taskbar_windows();
-        }
-
-        if (indicator) {
-            indicator.destroy();
-            indicator = null;
-        }
-
+        _hide_skip_taskbar_windows();
         enable_window_attention_handler();
+
+        log.set_settings(null);
     }
 }
 

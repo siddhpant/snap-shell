@@ -4,6 +4,10 @@
     "url": "https://github.com/siddhpant/snap-shell",
     "uuid": "snap-shell@siddh.me",
     "settings-schema": "org.gnome.shell.extensions.snap-shell",
+    "session-modes": [
+        "user",
+        "unlock-dialog"
+    ],
     "shell-version": [
         "51",
         "50"

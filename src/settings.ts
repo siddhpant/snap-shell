@@ -1,7 +1,7 @@
 import Gio from 'gi://Gio';
 import { get_current_path } from './paths.js';
 
-interface Settings extends GObject.Object {
+export interface Settings extends GObject.Object {
     get_boolean(key: string): boolean;
     set_boolean(key: string, value: boolean): void;
 

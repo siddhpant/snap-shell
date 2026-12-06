@@ -278,6 +278,11 @@ export class System<T> extends World {
         this.#executor.wake(this, event);
     }
 
+    /** Drops the events which are still queued, and stops executing them */
+    clear_events(): void {
+        this.#executor.stop();
+    }
+
     /** Executs an event on the system */
     run(_event: T): void {}
 }

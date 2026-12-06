@@ -1,3 +1,5 @@
+import type { Settings } from './settings.js';
+
 // simplified log4j levels
 export enum LOG_LEVELS {
     OFF,
@@ -7,17 +9,19 @@ export enum LOG_LEVELS {
     DEBUG,
 }
 
+/** The extension's settings while it is enabled, which hold the log level */
+let settings: Settings | null = null;
+
+/** Sets the settings to read the log level from, or with null, stops logging */
+export function set_settings(value: Settings | null) {
+    settings = value;
+}
+
 /**
  * parse level at runtime so we don't have to restart Snap Shell
  */
-export function log_level() {
-    // log.js is at the level of prefs.js where the Snap Shell Ext instance
-    // is not yet available or visible, so we have to use the built in
-    // ExtensionUtils to get the current settings
-    let settings = globalThis.snapShellExtension.getSettings();
-    let log_level = settings.get_uint('log-level');
-
-    return log_level;
+export function log_level(): number {
+    return settings ? settings.get_uint('log-level') : LOG_LEVELS.OFF;
 }
 
 export function log(text: string) {

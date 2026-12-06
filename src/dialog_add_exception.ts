@@ -7,7 +7,7 @@ import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 export class AddExceptionDialog {
     dialog: Shell.ModalDialog = new ModalDialog.ModalDialog({
         styleClass: 'modal-dialog',
-        destroyOnClose: false,
+        destroyOnClose: true,
         shellReactive: true,
         shouldFadeIn: false,
         shouldFadeOut: false,

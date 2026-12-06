@@ -3,6 +3,9 @@ import GLib from 'gi://GLib';
 
 export interface Executor<T> {
     wake<S extends Ecs.System<T>>(system: S, event: T): void;
+
+    /** Drops the queued events, and stops executing them. */
+    stop(): void;
 }
 
 /** Glib-based event executor */
@@ -33,6 +36,15 @@ export class GLibExecutor<T> implements Executor<T> {
             return true;
         });
     }
+
+    stop(): void {
+        if (this.#event_loop !== null) {
+            GLib.source_remove(this.#event_loop);
+            this.#event_loop = null;
+        }
+
+        this.#events.splice(0);
+    }
 }
 
 export class OnceExecutor<X, T extends Iterable<X>> {
@@ -52,13 +64,16 @@ export class OnceExecutor<X, T extends Iterable<X>> {
             const next: X = iterator.next().value;
 
             if (typeof next === 'undefined') {
-                if (then)
-                    GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+                this.#signal = null;
+
+                if (then) {
+                    this.#signal = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+                        this.#signal = null;
                         then();
                         return false;
                     });
+                }
 
-                this.#signal = null;
                 return false;
             }
 

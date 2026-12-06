@@ -9,18 +9,28 @@ import type { Rectangle } from './rectangle.js';
 import * as focus from './focus.js';
 
 import Meta from 'gi://Meta';
-import Shell from 'gi://Shell';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-
-export var window_tracker = Shell.WindowTracker.get_default();
 
 /** Contains SourceID of a restack operation. Used to prevent multiple restacks. */
 let SCHEDULED_RESTACK: number | null = null;
 
 /** Contains SourceID of an active hint operation. */
 let ACTIVE_HINT_SHOW_ID: number | null = null;
+
+/** Removes the pending restack and active hint operations. */
+export function remove_sources() {
+    if (SCHEDULED_RESTACK !== null) {
+        GLib.source_remove(SCHEDULED_RESTACK);
+        SCHEDULED_RESTACK = null;
+    }
+
+    if (ACTIVE_HINT_SHOW_ID !== null) {
+        GLib.source_remove(ACTIVE_HINT_SHOW_ID);
+        ACTIVE_HINT_SHOW_ID = null;
+    }
+}
 
 enum RESTACK_STATE {
     RAISED,
@@ -94,6 +104,13 @@ export class ShellWindow {
 
     actor_exists(): boolean {
         return !this.destroying && this.meta.get_compositor_private() !== null;
+    }
+
+    destroy_border() {
+        if (this.border) {
+            this.border.destroy();
+            this.border = null;
+        }
     }
 
     private bind_window_events() {
